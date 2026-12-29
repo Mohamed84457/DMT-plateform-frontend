@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+:root {
+  --color-primary: #C4572E;    /* Clay */
+  --color-accent: #F2E6D8;     /* Sand */
+  --color-text: #2A2622;       /* Charcoal */
+  --color-background: #FFFBF4; /* Cream */
+}
+
+@theme {
+  --color-clay: #c4572e;
+  --color-clay-dark: #b14e29;
+  --color-clay-hover: #9a4221;
+  --color-clay-soft: #f9ebe4;
+  --color-sand: #f2e6d8;
+  --color-sand-light: #faf3ea;
+  --color-sand-deep: #e2cfb8;
+  --color-charcoal: #2a2622;
+  --color-charcoal-muted: #5c534b;
+  --color-charcoal-soft: #7f756b;
+  --color-cream: #fffbf4;
+  --color-surface: #ffffff;
+}
+
+@theme inline {
+  --font-sans: var(--font-cairo), system-ui, -apple-system, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--color-background);
+  color: var(--color-text);
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-cairo), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+::selection {
+  background-color: #f2e6d8;
+  color: #2a2622;
+}
+
+:focus-visible {
+  outline: 2px solid #c4572e;
+  outline-offset: 2px;
+}
+
+/* Warm subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #faf3ea;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d8c2a8;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #c4572e;
+}
+
+/* Subtle editorial texture utility */
+.bg-warm-grid {
+  background-image:
+    radial-gradient(rgba(196, 87, 46, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.bg-hero-glow {
+  background:
+    radial-gradient(circle at 15% 20%, rgba(196, 87, 46, 0.14), transparent 46%),
+    radial-gradient(circle at 85% 80%, rgba(242, 230, 216, 0.9), transparent 52%),
+    linear-gradient(135deg, #fffbf4 0%, #f7ece0 100%);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.35s ease-out both;
+}
+
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drawerSlideInRtl {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawerSlideInLtr {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes sheetSlideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.animate-backdrop {
+  animation: backdropFadeIn 0.2s ease-out both;
+}
+
+.animate-drawer-start {
+  animation: drawerSlideInLtr 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[dir="rtl"] .animate-drawer-start {
+  animation: drawerSlideInRtl 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Hide scrollbars on horizontal pill strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
