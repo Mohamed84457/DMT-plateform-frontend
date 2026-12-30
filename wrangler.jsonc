@@ -1,0 +1,10 @@
+{
+  "name": "dmt-plateform",
+
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "dmt-plateform"
+    }
+  ]
+}
