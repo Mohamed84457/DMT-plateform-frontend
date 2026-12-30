@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, Label, Select } from "@/components/ui/FormFields";
+import { buildCategoryTree } from "@/lib/categories";
 import type { Category } from "@/types/api";
 
 interface CatalogFiltersProps {
@@ -97,6 +98,8 @@ export function CatalogFilters({
     showCategoryFilter ? searchParams.get("category") : null,
   ].filter(Boolean).length;
 
+  const { superCategories, orphanSubcategories } = buildCategoryTree(categories);
+
   const filterForm = (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
@@ -119,11 +122,31 @@ export function CatalogFilters({
             onChange={(e) => setCategory(e.target.value)}
           >
             <option value="">كل الأقسام</option>
-            {categories.map((cat) => (
-              <option key={cat._id} value={cat.slug}>
-                {cat.name}
-              </option>
-            ))}
+            {superCategories.map((sup) =>
+              sup.subcategories.length > 0 ? (
+                <optgroup key={sup._id} label={sup.name}>
+                  <option value={sup.slug}>كل {sup.name}</option>
+                  {sup.subcategories.map((sub) => (
+                    <option key={sub._id} value={sub.slug}>
+                      — {sub.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : (
+                <option key={sup._id} value={sup.slug}>
+                  {sup.name}
+                </option>
+              ),
+            )}
+            {orphanSubcategories.length > 0 && (
+              <optgroup label="أقسام أخرى">
+                {orphanSubcategories.map((sub) => (
+                  <option key={sub._id} value={sub.slug}>
+                    {sub.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </Select>
         </div>
       )}

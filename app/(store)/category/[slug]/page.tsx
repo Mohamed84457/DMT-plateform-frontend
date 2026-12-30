@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PackageSearch } from "lucide-react";
 import { getPublicCategories, getPublicProducts } from "@/lib/server-api";
+import { buildCategoryTree, getCategoryBreadcrumb } from "@/lib/categories";
 import { egpStringToPiasters, safeDecodeSegment } from "@/lib/format";
 import { ProductCard } from "@/components/store/ProductCard";
 import { CatalogFilters, PaginationBar } from "@/components/store/CatalogFilters";
@@ -26,10 +27,17 @@ export async function generateMetadata({
   const decodedSlug = safeDecodeSegment(slug).trim().toLowerCase();
   const { categories } = await getPublicCategories();
   const category = categories.find((c) => c.slug.toLowerCase() === decodedSlug);
-  const title = category ? category.name : "الأقسام";
+  const { parent } = getCategoryBreadcrumb(category, categories);
+  const title = category
+    ? parent
+      ? `${category.name} - ${parent.name}`
+      : category.name
+    : "الأقسام";
   return {
     title,
-    description: `تصفح منتجات قسم ${title} في متجر DMT Market مع شحن لكل محافظات مصر.`,
+    description: parent && category
+      ? `تصفح منتجات ${category.name} ضمن قسم ${parent.name} في متجر DMT Market مع شحن لكل محافظات مصر.`
+      : `تصفح منتجات قسم ${title} في متجر DMT Market مع شحن لكل محافظات مصر.`,
   };
 }
 
@@ -44,6 +52,14 @@ async function CategoryCatalog({ params, searchParams }: CategoryPageProps) {
   const category = categories.find(
     (c) => c.slug.toLowerCase() === decodedSlug.toLowerCase(),
   );
+  const { parent } = getCategoryBreadcrumb(category, categories);
+  const { superCategories } = buildCategoryTree(categories);
+  const activeSuperNode = parent
+    ? superCategories.find((s) => s._id === parent._id)
+    : category
+      ? superCategories.find((s) => s._id === category._id)
+      : undefined;
+  const siblingSubcategories = activeSuperNode?.subcategories ?? [];
   const q = firstStr(sp.q)?.trim();
   const color = firstStr(sp.color)?.trim();
   const size = firstStr(sp.size)?.trim();
@@ -87,16 +103,51 @@ async function CategoryCatalog({ params, searchParams }: CategoryPageProps) {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6">
-        <nav className="mb-2 text-xs font-medium text-charcoal-soft">
+        <nav className="mb-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-charcoal-soft">
           <Link href="/" className="hover:text-clay-dark">
             الرئيسية
           </Link>
-          <span className="mx-1.5">/</span>
+          {parent && (
+            <>
+              <span>/</span>
+              <Link href={`/category/${parent.slug}`} className="hover:text-clay-dark">
+                {parent.name}
+              </Link>
+            </>
+          )}
+          <span>/</span>
           <span className="text-charcoal">{category?.name ?? decodedSlug}</span>
         </nav>
         <h1 className="text-2xl font-extrabold text-charcoal sm:text-3xl">
           {category?.name ?? "المنتجات"}
         </h1>
+        {activeSuperNode && siblingSubcategories.length > 0 && (
+          <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1">
+            <Link
+              href={`/category/${activeSuperNode.slug}`}
+              className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-bold transition-colors ${
+                category?._id === activeSuperNode._id
+                  ? "border-clay-dark bg-clay-dark text-white"
+                  : "border-sand-deep bg-surface text-charcoal hover:border-clay hover:text-clay-dark"
+              }`}
+            >
+              كل {activeSuperNode.name}
+            </Link>
+            {siblingSubcategories.map((sub) => (
+              <Link
+                key={sub._id}
+                href={`/category/${sub.slug}`}
+                className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-bold transition-colors ${
+                  category?._id === sub._id
+                    ? "border-clay-dark bg-clay-dark text-white"
+                    : "border-sand-deep bg-surface text-charcoal hover:border-clay hover:text-clay-dark"
+                }`}
+              >
+                {sub.name}
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">

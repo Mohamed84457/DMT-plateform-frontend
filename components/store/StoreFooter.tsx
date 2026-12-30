@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { CopyrightYear } from "@/components/ui/CopyrightYear";
+import { getSuperCategories } from "@/lib/categories";
 import type { Category, PublicSettings } from "@/types/api";
 
 interface StoreFooterProps {
@@ -12,6 +13,7 @@ interface StoreFooterProps {
 
 export function StoreFooter({ categories, settings }: StoreFooterProps) {
   const { store, payments } = settings;
+  const superCategories = getSuperCategories(categories);
   const whatsappDigits = store.whatsapp?.replace(/\D/g, "") || "";
   const whatsappHref = whatsappDigits
     ? `https://wa.me/${whatsappDigits.startsWith("0") ? `2${whatsappDigits}` : whatsappDigits}`
@@ -81,8 +83,8 @@ export function StoreFooter({ categories, settings }: StoreFooterProps) {
           <div>
             <h3 className="mb-4 text-sm font-bold text-sand">الأقسام</h3>
             <ul className="space-y-2.5 text-sm text-cream/80">
-              {categories.length > 0 ? (
-                categories.slice(0, 6).map((cat) => (
+              {superCategories.length > 0 ? (
+                superCategories.slice(0, 6).map((cat) => (
                   <li key={cat._id}>
                     <Link
                       href={`/category/${cat.slug}`}

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ChevronDown,
   ChevronLeft,
   Heart,
   Home,
@@ -26,6 +27,7 @@ import { useCartStore } from "@/lib/cart-store";
 import { useFavoritesStore } from "@/lib/favorites-store";
 import { useAuthStore } from "@/lib/auth-store";
 import { apiFetch } from "@/lib/api";
+import { buildCategoryTree, isCategoryOrChildActive } from "@/lib/categories";
 import { safeDecodeSegment } from "@/lib/format";
 import type { Category } from "@/types/api";
 
@@ -38,14 +40,24 @@ export function StoreHeader({ categories, storeName = "DMT Market" }: StoreHeade
   const pathname = usePathname();
   const router = useRouter();
   const accountMenuRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const [searchPath, setSearchPath] = useState<string | null>(null);
   const [accountPath, setAccountPath] = useState<string | null>(null);
+  const [openCatDropdown, setOpenCatDropdown] = useState<{
+    id: string;
+    path: string;
+  } | null>(null);
+  const [expandedMobileCats, setExpandedMobileCats] = useState<Record<string, boolean>>({});
   const [query, setQuery] = useState("");
 
   const menuOpen = menuPath === pathname;
   const searchOpen = searchPath === pathname;
   const accountOpen = accountPath === pathname;
+  const activeCatDropdownId =
+    openCatDropdown && openCatDropdown.path === pathname
+      ? openCatDropdown.id
+      : null;
 
   // Lock page scroll and allow Escape to close the mobile drawer
   useEffect(() => {
@@ -113,8 +125,32 @@ export function StoreHeader({ categories, storeName = "DMT Market" }: StoreHeade
   };
 
   const isStaff = user?.role === "admin" || user?.role === "manager";
-  const topCategories = categories.slice(0, 6);
+  const { superCategories } = buildCategoryTree(categories);
+  const topCategories = superCategories.slice(0, 6);
   const decodedPathname = safeDecodeSegment(pathname);
+
+  // Close desktop category dropdown on outside click or Escape
+  useEffect(() => {
+    if (!activeCatDropdownId) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenCatDropdown(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenCatDropdown(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [activeCatDropdownId]);
+
+  const toggleMobileCategory = (id: string, currentlyOpen: boolean) => {
+    setExpandedMobileCats((prev) => ({ ...prev, [id]: !currentlyOpen }));
+  };
 
   return (
     <>
@@ -135,6 +171,7 @@ export function StoreHeader({ categories, storeName = "DMT Market" }: StoreHeade
 
         {/* Center nav (desktop) */}
         <nav
+          ref={navRef}
           aria-label="الأقسام الرئيسية"
           className="hidden items-center gap-1 lg:flex"
         >
@@ -159,19 +196,104 @@ export function StoreHeader({ categories, storeName = "DMT Market" }: StoreHeade
             كل المنتجات
           </Link>
           {topCategories.map((cat) => {
-            const active = decodedPathname === `/category/${cat.slug}`;
+            const active = isCategoryOrChildActive(decodedPathname, cat);
+            const hasSubs = cat.subcategories.length > 0;
+            const dropdownOpen = activeCatDropdownId === cat._id;
+
+            if (!hasSubs) {
+              return (
+                <Link
+                  key={cat._id}
+                  href={`/category/${cat.slug}`}
+                  className={`whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
+                    active
+                      ? "bg-sand text-clay-dark"
+                      : "text-charcoal hover:bg-sand-light hover:text-clay-dark"
+                  }`}
+                >
+                  {cat.name}
+                </Link>
+              );
+            }
+
             return (
-              <Link
+              <div
                 key={cat._id}
-                href={`/category/${cat.slug}`}
-                className={`rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors whitespace-nowrap ${
-                  active
-                    ? "bg-sand text-clay-dark"
-                    : "text-charcoal hover:bg-sand-light hover:text-clay-dark"
-                }`}
+                className="relative"
+                onMouseEnter={() => setOpenCatDropdown({ id: cat._id, path: pathname })}
+                onMouseLeave={() => setOpenCatDropdown(null)}
               >
-                {cat.name}
-              </Link>
+                <div
+                  className={`inline-flex items-center rounded-xl transition-colors ${
+                    active || dropdownOpen
+                      ? "bg-sand text-clay-dark"
+                      : "text-charcoal hover:bg-sand-light hover:text-clay-dark"
+                  }`}
+                >
+                  <Link
+                    href={`/category/${cat.slug}`}
+                    onClick={() => setOpenCatDropdown(null)}
+                    className="whitespace-nowrap py-2 ps-3.5 pe-1 text-sm font-semibold"
+                  >
+                    {cat.name}
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label={`عرض أقسام ${cat.name} الفرعية`}
+                    aria-expanded={dropdownOpen}
+                    onClick={() =>
+                      setOpenCatDropdown(
+                        dropdownOpen ? null : { id: cat._id, path: pathname },
+                      )
+                    }
+                    className="inline-flex h-9 w-7 cursor-pointer items-center justify-center rounded-e-xl pe-1.5"
+                  >
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${
+                        dropdownOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {dropdownOpen && (
+                  <div className="absolute start-0 top-full z-50 pt-1.5">
+                    <div className="w-52 rounded-2xl border border-sand-deep bg-surface p-2 shadow-lg">
+                      <Link
+                        href={`/category/${cat.slug}`}
+                        onClick={() => setOpenCatDropdown(null)}
+                        className={`block rounded-xl px-3 py-2 text-sm font-bold transition-colors ${
+                          decodedPathname === `/category/${cat.slug}`
+                            ? "bg-clay-soft text-clay-dark"
+                            : "text-charcoal hover:bg-sand-light hover:text-clay-dark"
+                        }`}
+                      >
+                        كل {cat.name}
+                      </Link>
+                      <div className="my-1 border-t border-sand" />
+                      <div className="space-y-0.5">
+                        {cat.subcategories.map((sub) => {
+                          const subActive = decodedPathname === `/category/${sub.slug}`;
+                          return (
+                            <Link
+                              key={sub._id}
+                              href={`/category/${sub.slug}`}
+                              onClick={() => setOpenCatDropdown(null)}
+                              className={`block rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                                subActive
+                                  ? "bg-clay-soft font-bold text-clay-dark"
+                                  : "text-charcoal hover:bg-sand-light hover:text-clay-dark"
+                              }`}
+                            >
+                              {sub.name}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             );
           })}
         </nav>
@@ -481,28 +603,103 @@ export function StoreHeader({ categories, storeName = "DMT Market" }: StoreHeade
                 </div>
 
                 {/* Categories */}
-                {categories.length > 0 && (
+                {superCategories.length > 0 && (
                   <div className="mt-5">
                     <p className="mb-2 px-3.5 text-[11px] font-extrabold uppercase tracking-wide text-charcoal-soft">
                       الأقسام
                     </p>
                     <div className="space-y-1">
-                      {categories.map((cat) => {
+                      {superCategories.map((cat) => {
                         const active = decodedPathname === `/category/${cat.slug}`;
+                        const branchActive = isCategoryOrChildActive(decodedPathname, cat);
+                        const hasSubs = cat.subcategories.length > 0;
+                        const expanded =
+                          expandedMobileCats[cat._id] ?? branchActive;
+
+                        if (!hasSubs) {
+                          return (
+                            <Link
+                              key={cat._id}
+                              href={`/category/${cat.slug}`}
+                              onClick={() => setMenuPath(null)}
+                              className={`flex min-h-11 items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+                                active
+                                  ? "bg-sand text-clay-dark"
+                                  : "text-charcoal hover:bg-sand-light"
+                              }`}
+                            >
+                              <span className="truncate">{cat.name}</span>
+                              <ChevronLeft className="h-4 w-4 shrink-0 text-charcoal-soft" />
+                            </Link>
+                          );
+                        }
+
                         return (
-                          <Link
-                            key={cat._id}
-                            href={`/category/${cat.slug}`}
-                            onClick={() => setMenuPath(null)}
-                            className={`flex min-h-11 items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
-                              active
-                                ? "bg-sand text-clay-dark"
-                                : "text-charcoal hover:bg-sand-light"
-                            }`}
-                          >
-                            <span className="truncate">{cat.name}</span>
-                            <ChevronLeft className="h-4 w-4 shrink-0 text-charcoal-soft" />
-                          </Link>
+                          <div key={cat._id} className="space-y-1">
+                            <div
+                              className={`flex min-h-11 items-center rounded-xl transition-colors ${
+                                branchActive
+                                  ? "bg-sand text-clay-dark"
+                                  : "text-charcoal hover:bg-sand-light"
+                              }`}
+                            >
+                              <Link
+                                href={`/category/${cat.slug}`}
+                                onClick={() => setMenuPath(null)}
+                                className="flex-1 truncate py-2.5 ps-3.5 pe-2 text-sm font-bold"
+                              >
+                                {cat.name}
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => toggleMobileCategory(cat._id, expanded)}
+                                aria-label={`عرض الأقسام الفرعية لقسم ${cat.name}`}
+                                aria-expanded={expanded}
+                                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-e-xl text-charcoal-soft hover:text-clay-dark"
+                              >
+                                <ChevronDown
+                                  className={`h-4 w-4 transition-transform ${
+                                    expanded ? "rotate-180" : ""
+                                  }`}
+                                />
+                              </button>
+                            </div>
+
+                            {expanded && (
+                              <div className="ms-4 space-y-0.5 border-s-2 border-sand-deep ps-3">
+                                <Link
+                                  href={`/category/${cat.slug}`}
+                                  onClick={() => setMenuPath(null)}
+                                  className={`flex min-h-9 items-center rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                                    active
+                                      ? "bg-clay-soft text-clay-dark"
+                                      : "text-charcoal-muted hover:bg-sand-light hover:text-clay-dark"
+                                  }`}
+                                >
+                                  كل {cat.name}
+                                </Link>
+                                {cat.subcategories.map((sub) => {
+                                  const subActive =
+                                    decodedPathname === `/category/${sub.slug}`;
+                                  return (
+                                    <Link
+                                      key={sub._id}
+                                      href={`/category/${sub.slug}`}
+                                      onClick={() => setMenuPath(null)}
+                                      className={`flex min-h-9 items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                                        subActive
+                                          ? "bg-clay-soft text-clay-dark"
+                                          : "text-charcoal-muted hover:bg-sand-light hover:text-clay-dark"
+                                      }`}
+                                    >
+                                      <span className="truncate">{sub.name}</span>
+                                      <ChevronLeft className="h-3.5 w-3.5 shrink-0 text-charcoal-soft" />
+                                    </Link>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
                         );
                       })}
                     </div>

@@ -21,7 +21,8 @@ import {
 } from "@/lib/format";
 import { useCartStore } from "@/lib/cart-store";
 import { addCartItemOnServer } from "@/lib/api";
-import type { CategoryRef, Product, ProductVariant } from "@/types/api";
+import { getProductCategoryInfo } from "@/lib/categories";
+import type { Product, ProductVariant } from "@/types/api";
 import { ProductImage } from "@/components/ui/ProductImage";
 import { FavoriteButton } from "@/components/store/FavoriteButton";
 import { RatingBadge } from "@/components/store/RatingStars";
@@ -29,10 +30,9 @@ import { Button } from "@/components/ui/Button";
 
 export function ProductDetailClient({ product }: { product: Product }) {
   const router = useRouter();
-  const category =
-    typeof product.categoryId === "object" && product.categoryId
-      ? (product.categoryId as CategoryRef)
-      : null;
+  const { parent: parentCategory, category } = getProductCategoryInfo(
+    product.categoryId,
+  );
 
   const firstInStock =
     product.variants.find((v) => v.available > 0) ?? product.variants[0];
@@ -137,6 +137,17 @@ export function ProductDetailClient({ product }: { product: Product }) {
           الرئيسية
         </Link>
         <ChevronRight className="h-3.5 w-3.5 rotate-180" />
+        {parentCategory && (
+          <>
+            <Link
+              href={`/category/${parentCategory.slug}`}
+              className="hover:text-clay-dark"
+            >
+              {parentCategory.name}
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5 rotate-180" />
+          </>
+        )}
         {category && (
           <>
             <Link
@@ -198,12 +209,25 @@ export function ProductDetailClient({ product }: { product: Product }) {
         {/* Details & Buy Box */}
         <div className="flex flex-col lg:col-span-5">
           {category && (
-            <Link
-              href={`/category/${category.slug}`}
-              className="mb-2 inline-flex w-fit rounded-full bg-sand px-3 py-1 text-xs font-bold text-clay-dark transition-colors hover:bg-sand-deep"
-            >
-              {category.name}
-            </Link>
+            <div className="mb-2 flex flex-wrap items-center gap-1.5">
+              {parentCategory && (
+                <>
+                  <Link
+                    href={`/category/${parentCategory.slug}`}
+                    className="inline-flex w-fit rounded-full bg-sand-light px-3 py-1 text-xs font-semibold text-charcoal-muted transition-colors hover:bg-sand hover:text-clay-dark"
+                  >
+                    {parentCategory.name}
+                  </Link>
+                  <span className="text-xs text-charcoal-soft">/</span>
+                </>
+              )}
+              <Link
+                href={`/category/${category.slug}`}
+                className="inline-flex w-fit rounded-full bg-sand px-3 py-1 text-xs font-bold text-clay-dark transition-colors hover:bg-sand-deep"
+              >
+                {category.name}
+              </Link>
+            </div>
           )}
 
           <h1 className="text-2xl font-extrabold leading-tight text-charcoal sm:text-3xl">

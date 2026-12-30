@@ -49,6 +49,13 @@ import {
   getArabicErrorMessage,
   mergeLocalCartWithServer,
 } from "../lib/api";
+import {
+  buildCategoryTree,
+  getCategoryBreadcrumb,
+  getProductCategoryInfo,
+  getSuperCategories,
+  isCategoryOrChildActive,
+} from "../lib/categories";
 
 // --- Lightweight localStorage polyfill for Node environment ---
 class MemoryStorage implements Storage {
@@ -638,6 +645,63 @@ describe("lib/auth-store & lib/api", () => {
       ),
       'Insufficient stock for "تيشيرت" (أسود / M)',
     );
+    assert.equal(
+      getArabicErrorMessage(new ApiError(409, "CATEGORY_HAS_CHILDREN", "Has children")),
+      "لا يمكن حذف أو نقل قسم رئيسي يحتوي على أقسام فرعية، احذفها أو انقلها أولاً",
+    );
+    assert.equal(
+      getArabicErrorMessage(new ApiError(400, "CATEGORY_MAX_DEPTH", "Too deep")),
+      "يمكن إضافة الأقسام الفرعية تحت قسم رئيسي فقط",
+    );
+  });
+
+  it("builds category trees, breadcrumbs, active checks, and product category labels", () => {
+    const categories = [
+      { _id: "sup1", name: "ملابس", slug: "clothing", parentId: null, order: 1, isActive: true },
+      { _id: "sub2", name: "بناطيل", slug: "pants", parentId: "sup1", order: 2, isActive: true },
+      { _id: "sub1", name: "تيشيرتات", slug: "t-shirts", parentId: "sup1", order: 1, isActive: true },
+      { _id: "sup2", name: "إكسسوارات", slug: "accessories", order: 2, isActive: true },
+      { _id: "orphan", name: "قسم تائه", slug: "orphan", parentId: "missing", order: 3, isActive: true },
+    ];
+
+    const { superCategories, orphanSubcategories } = buildCategoryTree(categories);
+    assert.deepEqual(
+      superCategories.map((c) => c._id),
+      ["sup1", "sup2"],
+    );
+    assert.deepEqual(
+      superCategories[0].subcategories.map((c) => c._id),
+      ["sub1", "sub2"],
+    );
+    assert.deepEqual(
+      orphanSubcategories.map((c) => c._id),
+      ["orphan"],
+    );
+    assert.deepEqual(
+      getSuperCategories(categories).map((c) => c._id),
+      ["sup1", "sup2"],
+    );
+
+    assert.equal(isCategoryOrChildActive("/category/clothing", superCategories[0]), true);
+    assert.equal(isCategoryOrChildActive("/category/t-shirts", superCategories[0]), true);
+    assert.equal(isCategoryOrChildActive("/category/accessories", superCategories[0]), false);
+
+    const subCrumb = getCategoryBreadcrumb(categories[2], categories);
+    assert.equal(subCrumb.parent?._id, "sup1");
+    assert.equal(subCrumb.current?._id, "sub1");
+
+    const populatedInfo = getProductCategoryInfo({
+      _id: "sub1",
+      name: "تيشيرتات",
+      slug: "t-shirts",
+      parentId: { _id: "sup1", name: "ملابس", slug: "clothing" },
+    });
+    assert.equal(populatedInfo.label, "ملابس / تيشيرتات");
+    assert.equal(populatedInfo.parent?.slug, "clothing");
+
+    const fallbackInfo = getProductCategoryInfo("sub2", categories);
+    assert.equal(fallbackInfo.label, "ملابس / بناطيل");
+    assert.equal(fallbackInfo.parent?._id, "sup1");
   });
 
   it("toggles favorites optimistically and rolls back on failure", async () => {

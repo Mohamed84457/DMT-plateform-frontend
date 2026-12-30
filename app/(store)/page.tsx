@@ -14,6 +14,7 @@ import {
   getPublicSettings,
 } from "@/lib/server-api";
 import { formatPrice } from "@/lib/format";
+import { buildCategoryTree } from "@/lib/categories";
 import { ProductCard } from "@/components/store/ProductCard";
 import { ProductImage } from "@/components/ui/ProductImage";
 
@@ -26,6 +27,7 @@ async function HomeContent() {
       getPublicSettings(),
     ]);
 
+  const { superCategories } = buildCategoryTree(categories);
   const heroProducts =
     featuredProducts.length > 0 ? featuredProducts : latestProducts;
   const freeThreshold = settings.shipping.freeShippingThreshold;
@@ -61,12 +63,12 @@ async function HomeContent() {
                 <span>تسوق الآن</span>
                 <ArrowLeft className="h-4 w-4" />
               </Link>
-              {categories[0] && (
+              {superCategories[0] && (
                 <Link
-                  href={`/category/${categories[0].slug}`}
+                  href={`/category/${superCategories[0].slug}`}
                   className="inline-flex h-12 items-center justify-center rounded-2xl border border-sand-deep bg-surface px-6 text-sm font-bold text-charcoal transition-colors hover:border-clay hover:text-clay-dark"
                 >
-                  تصفح {categories[0].name}
+                  تصفح {superCategories[0].name}
                 </Link>
               )}
             </div>
@@ -173,13 +175,13 @@ async function HomeContent() {
       </section>
 
       {/* Categories */}
-      {categories.length > 0 && (
+      {superCategories.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mb-6 flex items-end justify-between gap-4">
             <div>
               <h2 className="text-2xl font-extrabold text-charcoal">الأقسام</h2>
               <p className="mt-1 text-sm text-charcoal-muted">
-                اختار القسم وابدأ التسوق
+                اختار القسم الرئيسي أو تصفح الأقسام الفرعية مباشرة
               </p>
             </div>
             <Link
@@ -192,28 +194,53 @@ async function HomeContent() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-            {categories.map((cat) => (
-              <Link
+            {superCategories.map((cat) => (
+              <div
                 key={cat._id}
-                href={`/category/${cat.slug}`}
-                className="group relative flex aspect-[5/3] overflow-hidden rounded-2xl border border-sand-deep/70 bg-sand-light transition-all hover:-translate-y-0.5 hover:shadow-md"
+                className="flex flex-col overflow-hidden rounded-2xl border border-sand-deep/70 bg-surface transition-all hover:-translate-y-0.5 hover:shadow-md"
               >
-                <ProductImage
-                  publicId={cat.imagePublicId}
-                  alt={cat.name}
-                  sizes="(max-width: 640px) 50vw, 25vw"
-                  className="transition-transform duration-300 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-charcoal/80 via-charcoal/25 to-transparent" />
-                <div className="relative z-10 mt-auto flex w-full items-center justify-between p-4">
-                  <span className="text-base font-extrabold text-cream">
-                    {cat.name}
-                  </span>
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cream/20 text-cream backdrop-blur-sm transition-transform group-hover:-translate-x-1">
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-              </Link>
+                <Link
+                  href={`/category/${cat.slug}`}
+                  className="group relative flex aspect-[5/3] overflow-hidden bg-sand-light"
+                >
+                  <ProductImage
+                    publicId={cat.imagePublicId}
+                    alt={cat.name}
+                    sizes="(max-width: 640px) 50vw, 25vw"
+                    className="transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-charcoal/80 via-charcoal/25 to-transparent" />
+                  <div className="relative z-10 mt-auto flex w-full items-center justify-between p-4">
+                    <span className="text-base font-extrabold text-cream">
+                      {cat.name}
+                    </span>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cream/20 text-cream backdrop-blur-sm transition-transform group-hover:-translate-x-1">
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+                </Link>
+                {cat.subcategories.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 border-t border-sand/70 bg-surface p-2.5">
+                    {cat.subcategories.slice(0, 3).map((sub) => (
+                      <Link
+                        key={sub._id}
+                        href={`/category/${sub.slug}`}
+                        className="rounded-full bg-sand-light px-2.5 py-0.5 text-[11px] font-semibold text-charcoal-muted transition-colors hover:bg-clay-soft hover:text-clay-dark"
+                      >
+                        {sub.name}
+                      </Link>
+                    ))}
+                    {cat.subcategories.length > 3 && (
+                      <Link
+                        href={`/category/${cat.slug}`}
+                        className="rounded-full bg-sand px-2 py-0.5 text-[11px] font-bold text-charcoal-muted hover:text-clay-dark"
+                      >
+                        +{cat.subcategories.length - 3}
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         </section>

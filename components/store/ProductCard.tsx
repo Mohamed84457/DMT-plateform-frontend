@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { calcDiscountPercent, formatPrice } from "@/lib/format";
-import type { CategoryRef, Product } from "@/types/api";
+import { getProductCategoryInfo } from "@/lib/categories";
+import type { Product } from "@/types/api";
 import { ProductImage } from "@/components/ui/ProductImage";
 import { FavoriteButton } from "@/components/store/FavoriteButton";
 import { RatingBadge } from "@/components/store/RatingStars";
@@ -15,10 +16,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
   const discount = calcDiscountPercent(product.price, product.compareAtPrice);
   const inStock =
     product.inStock ?? product.variants.some((v) => v.available > 0);
-  const categoryName =
-    typeof product.categoryId === "object" && product.categoryId
-      ? (product.categoryId as CategoryRef).name
-      : null;
+  const categoryName = getProductCategoryInfo(product.categoryId).label || null;
 
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-sand-deep/65 bg-surface shadow-[0_1px_3px_rgba(42,38,34,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-sand-deep hover:shadow-[0_10px_28px_rgba(42,38,34,0.08)]">

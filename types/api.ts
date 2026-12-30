@@ -83,11 +83,16 @@ export interface Category {
   _id: string;
   name: string;
   slug: string;
+  parentId?: string | null;
   imagePublicId?: string | null;
   order: number;
   isActive: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface CategoryWithSubcategories extends Category {
+  subcategories: Category[];
 }
 
 export interface ProductImage {
@@ -104,10 +109,17 @@ export interface ProductVariant {
   reserved?: number;
 }
 
+export interface CategoryParentRef {
+  _id: string;
+  name: string;
+  slug: string;
+}
+
 export interface CategoryRef {
   _id: string;
   name: string;
   slug: string;
+  parentId?: CategoryParentRef | string | null;
 }
 
 export interface Product {

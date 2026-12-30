@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiFetch, getArabicErrorMessage } from "@/lib/api";
+import { buildCategoryTree, getProductCategoryInfo } from "@/lib/categories";
 import {
   egpStringToPiasters,
   formatPrice,
@@ -23,7 +24,6 @@ import {
 } from "@/lib/format";
 import type {
   Category,
-  CategoryRef,
   Pagination,
   Product,
   ProductImage as ProductImg,
@@ -52,21 +52,23 @@ interface ProductFormState {
   description: string;
   priceEgp: string;
   compareAtPriceEgp: string;
-  categoryId: string;
+  superCategoryId: string;
+  subcategoryId: string;
   images: ProductImg[];
   variants: VariantDraft[];
   featured: boolean;
   status: ProductStatus;
 }
 
-function createEmptyForm(defaultCategoryId = ""): ProductFormState {
+function createEmptyForm(defaultSuperCategoryId = ""): ProductFormState {
   return {
     title: "",
     slug: "",
     description: "",
     priceEgp: "",
     compareAtPriceEgp: "",
-    categoryId: defaultCategoryId,
+    superCategoryId: defaultSuperCategoryId,
+    subcategoryId: "",
     images: [],
     variants: [{ sku: "", color: "", size: "", available: "10" }],
     featured: false,
@@ -77,6 +79,7 @@ function createEmptyForm(defaultCategoryId = ""): ProductFormState {
 export default function AdminProductsPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [page, setPage] = useState(1);
   const [form, setForm] = useState<ProductFormState | null>(null);
@@ -91,10 +94,11 @@ export default function AdminProductsPage() {
   });
 
   const productsQuery = useQuery({
-    queryKey: ["admin-products", search, statusFilter, page],
+    queryKey: ["admin-products", search, categoryFilter, statusFilter, page],
     queryFn: () => {
       const sp = new URLSearchParams({ page: String(page), limit: "15" });
       if (search.trim()) sp.set("q", search.trim());
+      if (categoryFilter) sp.set("category", categoryFilter);
       if (statusFilter) sp.set("status", statusFilter);
       return apiFetch<{ products: Product[]; pagination: Pagination }>(
         `/api/admin/products?${sp.toString()}`,
@@ -104,18 +108,30 @@ export default function AdminProductsPage() {
   });
 
   const categories = categoriesQuery.data?.categories ?? [];
+  const { superCategories, orphanSubcategories } = buildCategoryTree(categories);
   const products = productsQuery.data?.products ?? [];
   const pagination = productsQuery.data?.pagination;
+  const selectedSuperNode = form?.superCategoryId
+    ? superCategories.find((s) => s._id === form.superCategoryId)
+    : undefined;
+  const availableSubcategories = selectedSuperNode?.subcategories ?? [];
 
   const openCreate = () => {
-    setForm(createEmptyForm(categories[0]?._id ?? ""));
+    setForm(createEmptyForm(superCategories[0]?._id ?? ""));
   };
 
   const openEdit = (p: Product) => {
-    const categoryId =
-      typeof p.categoryId === "object" && p.categoryId
-        ? (p.categoryId as CategoryRef)._id
-        : String(p.categoryId || "");
+    const info = getProductCategoryInfo(p.categoryId, categories);
+    let superCategoryId = "";
+    let subcategoryId = "";
+    if (info.parent && info.category) {
+      superCategoryId = info.parent._id;
+      subcategoryId = info.category._id;
+    } else if (info.category) {
+      superCategoryId = info.category._id;
+    } else if (typeof p.categoryId === "string") {
+      superCategoryId = p.categoryId;
+    }
 
     setForm({
       id: p._id,
@@ -124,7 +140,8 @@ export default function AdminProductsPage() {
       description: p.description || "",
       priceEgp: piastersToEgpString(p.price),
       compareAtPriceEgp: piastersToEgpString(p.compareAtPrice),
-      categoryId,
+      superCategoryId,
+      subcategoryId,
       images: p.images.map((img) => ({ publicId: img.publicId, alt: img.alt })),
       variants: p.variants.map((v) => ({
         _id: v._id,
@@ -183,7 +200,8 @@ export default function AdminProductsPage() {
       toast.error("اكتب اسم المنتج");
       return;
     }
-    if (!form.categoryId) {
+    const resolvedCategoryId = form.subcategoryId || form.superCategoryId;
+    if (!resolvedCategoryId) {
       toast.error("اختار قسم للمنتج");
       return;
     }
@@ -221,7 +239,7 @@ export default function AdminProductsPage() {
       description: form.description.trim(),
       price,
       compareAtPrice,
-      categoryId: form.categoryId,
+      categoryId: resolvedCategoryId,
       images: form.images,
       variants,
       featured: form.featured,
@@ -306,6 +324,41 @@ export default function AdminProductsPage() {
           <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-charcoal-soft" />
         </div>
         <select
+          value={categoryFilter}
+          onChange={(e) => {
+            setCategoryFilter(e.target.value);
+            setPage(1);
+          }}
+          className="h-10 rounded-xl border border-sand-deep bg-cream px-3 text-sm font-semibold text-charcoal"
+        >
+          <option value="">كل الأقسام</option>
+          {superCategories.map((sup) =>
+            sup.subcategories.length > 0 ? (
+              <optgroup key={sup._id} label={sup.name}>
+                <option value={sup._id}>كل {sup.name}</option>
+                {sup.subcategories.map((sub) => (
+                  <option key={sub._id} value={sub._id}>
+                    — {sub.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : (
+              <option key={sup._id} value={sup._id}>
+                {sup.name}
+              </option>
+            ),
+          )}
+          {orphanSubcategories.length > 0 && (
+            <optgroup label="أخرى">
+              {orphanSubcategories.map((sub) => (
+                <option key={sub._id} value={sub._id}>
+                  {sub.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+        <select
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value);
@@ -355,7 +408,7 @@ export default function AdminProductsPage() {
                   />
                 </div>
 
-                <div>
+                <div className="sm:col-span-2">
                   <Label htmlFor="prod-slug">الرابط (slug - اختياري)</Label>
                   <Input
                     id="prod-slug"
@@ -369,20 +422,58 @@ export default function AdminProductsPage() {
 
                 <div>
                   <Label htmlFor="prod-cat" required>
-                    القسم
+                    القسم الرئيسي
                   </Label>
                   <Select
                     id="prod-cat"
-                    value={form.categoryId}
+                    value={form.superCategoryId}
                     onChange={(e) =>
-                      setForm({ ...form, categoryId: e.target.value })
+                      setForm({
+                        ...form,
+                        superCategoryId: e.target.value,
+                        subcategoryId: "",
+                      })
                     }
                     required
                   >
-                    <option value="">اختار القسم</option>
-                    {categories.map((c) => (
+                    <option value="">اختار القسم الرئيسي</option>
+                    {superCategories.map((c) => (
                       <option key={c._id} value={c._id}>
                         {c.name}
+                      </option>
+                    ))}
+                    {orphanSubcategories.length > 0 && (
+                      <optgroup label="أقسام بدون رئيسي">
+                        {orphanSubcategories.map((c) => (
+                          <option key={c._id} value={c._id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </Select>
+                </div>
+
+                <div>
+                  <Label htmlFor="prod-subcat">القسم الفرعي (اختياري)</Label>
+                  <Select
+                    id="prod-subcat"
+                    value={form.subcategoryId}
+                    disabled={!form.superCategoryId || availableSubcategories.length === 0}
+                    onChange={(e) =>
+                      setForm({ ...form, subcategoryId: e.target.value })
+                    }
+                  >
+                    <option value="">
+                      {!form.superCategoryId
+                        ? "اختار القسم الرئيسي أولاً"
+                        : availableSubcategories.length === 0
+                          ? "لا توجد أقسام فرعية"
+                          : "بدون قسم فرعي (في القسم الرئيسي مباشرة)"}
+                    </option>
+                    {availableSubcategories.map((sub) => (
+                      <option key={sub._id} value={sub._id}>
+                        {sub.name}
                       </option>
                     ))}
                   </Select>
@@ -674,10 +765,8 @@ export default function AdminProductsPage() {
                 {products.map((p) => {
                   const totalAvail = p.variants.reduce((s, v) => s + v.available, 0);
                   const totalRes = p.variants.reduce((s, v) => s + (v.reserved ?? 0), 0);
-                  const catName =
-                    typeof p.categoryId === "object" && p.categoryId
-                      ? (p.categoryId as CategoryRef).name
-                      : "—";
+                  const catInfo = getProductCategoryInfo(p.categoryId, categories);
+                  const catName = catInfo.label || "—";
                   return (
                     <tr key={p._id} className="hover:bg-cream/60">
                       <td className="px-4 py-3">
