@@ -166,7 +166,7 @@ export function StoreHeader({ categories, storeName = "DMT Market" }: StoreHeade
           >
             <Menu className="h-5 w-5" />
           </button>
-          <BrandLogo size="md" />
+          <BrandLogo size="sm" />
         </div>
 
         {/* Center nav (desktop) */}
@@ -299,7 +299,7 @@ export function StoreHeader({ categories, storeName = "DMT Market" }: StoreHeade
         </nav>
 
         {/* Left side (RTL end): Search, Account, Cart */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           {/* Desktop search form */}
           <form onSubmit={handleSearch} className="relative hidden md:block">
             <input
@@ -473,7 +473,7 @@ export function StoreHeader({ categories, storeName = "DMT Market" }: StoreHeade
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex lg:hidden"
+            className="fixed inset-0 z-[100]  flex lg:hidden"
             role="dialog"
             aria-modal="true"
             aria-label="قائمة التنقل"
